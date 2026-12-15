@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Измеритель децибел</title>
+<style>
+:root{--bg1:#0b1026;--bg2:#1b1147;--bg3:#0e3a5c;--ink:#eef3ff;--mute:#9fb0d6;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--ok:#3ee6b0;--mid:#ffd34e;--hot:#ff5a6e}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg1);overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;background:linear-gradient(135deg,var(--bg1),var(--bg2) 50%,var(--bg3));overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:drift 18s ease-in-out infinite alternate}
+.bg i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-10vmax;background:#6a3cff}
+.bg i:nth-child(2){width:40vmax;height:40vmax;right:-10vmax;top:20vh;background:#00b4d8;animation-delay:-6s}
+.bg i:nth-child(3){width:34vmax;height:34vmax;left:20vw;bottom:-14vmax;background:#ff3d8b;animation-delay:-11s}
+@keyframes drift{to{transform:translate(8vw,-6vh) scale(1.2)}}
+/* splash */
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:linear-gradient(135deg,#070b1d,#1b1147 60%,#0e3a5c);transition:opacity .8s,visibility .8s}
+#splash.out{opacity:0;visibility:hidden}
+.sp{text-align:center}
+.rings{position:relative;width:180px;height:180px;margin:0 auto 28px;display:grid;place-items:center}
+.rings b{position:absolute;inset:0;border:2px solid var(--ok);border-radius:50%;opacity:0;animation:ring 2.4s ease-out infinite}
+.rings b:nth-child(2){animation-delay:.8s;border-color:var(--mid)}
+.rings b:nth-child(3){animation-delay:1.6s;border-color:var(--hot)}
+@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.bars{display:flex;gap:6px;align-items:center;height:70px}
+.bars s{display:block;width:9px;border-radius:5px;background:linear-gradient(var(--ok),#00b4d8);animation:eq 1s ease-in-out infinite alternate}
+.bars s:nth-child(1){animation-delay:-.1s}.bars s:nth-child(2){animation-delay:-.5s}.bars s:nth-child(3){animation-delay:-.3s}.bars s:nth-child(4){animation-delay:-.7s}.bars s:nth-child(5){animation-delay:-.2s}
+@keyframes eq{from{height:12px}to{height:68px}}
+.sp h1{font-size:clamp(28px,7vw,46px);letter-spacing:.02em;opacity:0;animation:rise 1s .4s forwards}
+.sp p{color:var(--mute);margin-top:8px;opacity:0;animation:rise 1s .9s forwards}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+/* app */
+main{max-width:560px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 18px 40px}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 2px 18px}
+header h2{font-size:20px}
+.pill{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:6px 12px;background:var(--card)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.gauge{position:relative;width:min(78vw,300px);margin:0 auto}
+.gauge svg{width:100%;display:block}
+.val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:14%}
+.val b{font-size:clamp(56px,16vw,84px);font-variant-numeric:tabular-nums;line-height:1}
+.val span{color:var(--mute);margin-top:4px}
+.lvl{text-align:center;margin-top:6px;font-size:17px;min-height:24px;font-weight:600}
+canvas{width:100%;height:70px;display:block;margin-top:14px;border-radius:14px;background:rgba(0,0,0,.18)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.stat{text-align:center;padding:10px 4px;border-radius:16px;background:rgba(0,0,0,.2)}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:12px}
+.btn{width:100%;margin-top:18px;border:0;border-radius:20px;padding:18px;font-size:18px;font-weight:700;color:#06121f;cursor:pointer;background:linear-gradient(90deg,var(--ok),#4cc9f0);transition:transform .15s,box-shadow .3s;box-shadow:0 10px 30px rgba(62,230,176,.3)}
+.btn:active{transform:scale(.97)}
+.btn.stop{background:linear-gradient(90deg,#ff5a6e,#ff9a5a);box-shadow:0 10px 30px rgba(255,90,110,.35)}
+.btn:focus-visible,.del:focus-visible,.clear:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.err{color:var(--hot);text-align:center;margin-top:12px;font-size:14px;min-height:18px}
+.hhead{display:flex;justify-content:space-between;align-items:center;margin:28px 2px 12px}
+.hhead h3{font-size:18px}
+.clear{background:none;border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:6px 14px;cursor:pointer}
+.item{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.item .info{flex:1;min-width:0}
+.item .top{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.item .nums{display:flex;gap:14px;margin-top:6px;font-size:15px;flex-wrap:wrap}
+.item .nums b{font-variant-numeric:tabular-nums}
+.item .nums em{font-style:normal;color:var(--mute);font-size:12px;margin-right:3px}
+.del{border:0;background:rgba(255,90,110,.16);color:var(--hot);width:38px;height:38px;border-radius:12px;font-size:18px;cursor:pointer}
+.empty{text-align:center;color:var(--mute);padding:26px 10px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+
+<div id="splash"><div class="sp">
+  <div class="rings"><b></b><b></b><b></b><div class="bars"><s></s><s></s><s></s><s></s><s></s></div></div>
+  <h1>Измеритель децибел</h1><p>Слушаем мир вокруг вас</p>
+</div></div>
+
+<main>
+  <header><h2>Шумомер</h2><span class="pill" id="clock">--:--:--</span></header>
+
+  <section class="panel">
+    <div class="gauge">
+      <svg viewBox="0 0 200 130" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#3ee6b0"/><stop offset=".55" stop-color="#ffd34e"/><stop offset="1" stop-color="#ff5a6e"/></linearGradient></defs>
+        <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="14" stroke-linecap="round"/>
+        <path id="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+      </svg>
+      <div class="val"><b id="db">--</b><span>дБ</span></div>
+    </div>
+    <div class="lvl" id="lvl">Включаю микрофон…</div>
+    <canvas id="cv" width="600" height="140"></canvas>
+
+    <div class="stats">
+      <div class="stat"><b id="sMax">--</b><small>максимум</small></div>
+      <div class="stat"><b id="sAvg">--</b><small>средний</small></div>
+      <div class="stat"><b id="sMin">--</b><small>минимум</small></div>
+      <div class="stat"><b id="sTime">00:00</b><small>время</small></div>
+    </div>
+    <button class="btn" id="btn">Начать запись</button>
+    <div class="err" id="err"></div>
+  </section>
+
+  <div class="hhead"><h3>История</h3><button class="clear" id="clear">Очистить всё</button></div>
+  <div id="list"></div>
+</main>
+
+<script>
+(function(){
+  var KEY='dbmeter_history_v1';
+  var $=function(id){return document.getElementById(id)};
+  var ctx,analyser,stream,buf,mic=false,starting=false;
+  var rec=false,vals=[],startTs=0,smooth=0,frames=0,wave=[];
+  var CAL=94;   // калибровка: перевод в ориентировочные дБ SPL
+  var FLOOR=20; // нижняя граница: шум самого микрофона, ноль не показываем
+
+  setTimeout(function(){$('splash').classList.add('out')},3200);
+  $('splash').addEventListener('click',function(){this.classList.add('out')});
+
+  function tick(){$('clock').textContent=new Date().toLocaleTimeString('ru-RU')}
+  tick();setInterval(tick,1000);
+
+  function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}}
+  function save(h){try{localStorage.setItem(KEY,JSON.stringify(h))}catch(e){}}
+  var history=load();
+  function fmtDur(s){s=Math.round(s);var m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  function render(){
+    var l=$('list');l.innerHTML='';
+    if(!history.length){l.innerHTML='<div class="empty">Пока пусто. Сделайте первую запись.</div>';return}
+    history.forEach(function(r,i){
+      var d=document.createElement('div');d.className='item';
+      var dt=new Date(r.ts);
+      d.innerHTML='<div class="info"><div class="top"><span>'+dt.toLocaleDateString('ru-RU')+' '+dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'</span><span>длительность '+fmtDur(r.dur)+'</span></div>'+
+      '<div class="nums"><span><em>макс</em><b>'+r.max+'</b></span><span><em>сред</em><b>'+r.avg+'</b></span><span><em>мин</em><b>'+r.min+'</b></span><span><em>дБ</em></span></div></div>'+
+      '<button class="del" aria-label="Удалить запись" data-i="'+i+'">✕</button>';
+      l.appendChild(d);
+    });
+  }
+  $('list').addEventListener('click',function(e){
+    var b=e.target.closest('.del');if(!b)return;
+    history.splice(+b.dataset.i,1);save(history);render();
+  });
+  $('clear').addEventListener('click',function(){
+    if(!history.length)return;
+    if(this.dataset.arm){history=[];save(history);render();this.textContent='Очистить всё';delete this.dataset.arm;return}
+    this.dataset.arm=1;this.textContent='Нажмите ещё раз';var t=this;
+    setTimeout(function(){delete t.dataset.arm;t.textContent='Очистить всё'},2500);
+  });
+
+  function label(d){
+    if(d<40)return['Тихо','#3ee6b0'];if(d<60)return['Обычный разговор','#3ee6b0'];
+    if(d<75)return['Шумно','#ffd34e'];if(d<90)return['Очень шумно','#ff9a5a'];
+    return['Опасно для слуха','#ff5a6e'];
+  }
+  function setGauge(d){$('arc').style.strokeDashoffset=251.3*(1-Math.max(0,Math.min(1,d/120)))}
+  function drawWave(){
+    var c=$('cv'),g=c.getContext('2d'),w=c.width,h=c.height;
+    g.clearRect(0,0,w,h);
+    var bw=w/60;
+    for(var i=0;i<wave.length;i++){
+      var v=Math.max(0,Math.min(1,wave[i]/120)),bh=Math.max(4,v*h*.95);
+      g.fillStyle=v<.5?'#3ee6b0':v<.7?'#ffd34e':'#ff5a6e';
+      g.fillRect(i*bw+2,h-bh,bw-4,bh);
+    }
+  }
+  function stats(){
+    var mx=-1,mn=999,sum=0;
+    for(var j=0;j<vals.length;j++){var v=vals[j];if(v>mx)mx=v;if(v<mn)mn=v;sum+=v}
+    return{max:Math.round(mx),min:Math.round(mn),avg:Math.round(sum/vals.length)};
+  }
+
+  // измерение идёт всегда, пока работает микрофон
+  function loop(){
+    if(!mic)return;
+    analyser.getFloatTimeDomainData(buf);
+    var s=0;for(var i=0;i<buf.length;i++)s+=buf[i]*buf[i];
+    var rms=Math.sqrt(s/buf.length);
+    var db=rms>0?20*Math.log10(rms)+CAL:FLOOR;
+    db=Math.max(FLOOR,Math.min(130,db));
+    frames++;
+    smooth=(frames<4)?db:smooth*.82+db*.18; // старт с реального значения, а не с нуля
+    var d=Math.round(smooth);
+    $('db').textContent=d;setGauge(d);
+    var L=label(d);
+    if(!rec){$('lvl').textContent=L[0];$('lvl').style.color=L[1]}
+    else{
+      $('lvl').textContent='Идёт запись · '+L[0];$('lvl').style.color=L[1];
+      vals.push(smooth);
+      var st=stats();
+      $('sMax').textContent=st.max;$('sMin').textContent=st.min;$('sAvg').textContent=st.avg;
+      $('sTime').textContent=fmtDur((Date.now()-startTs)/1000);
+    }
+    requestAnimationFrame(loop);
+  }
+  setInterval(function(){
+    if(!mic)return;
+    wave.push(smooth);if(wave.length>60)wave.shift();drawWave();
+  },100);
+
+  async function initMic(){
+    if(mic||starting)return mic;
+    starting=true;$('err').textContent='';
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      $('err').textContent='Браузер не поддерживает микрофон. Откройте файл в Chrome, Safari или Firefox.';
+      starting=false;return false}
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    }catch(e){
+      $('err').textContent='Нет доступа к микрофону. Разрешите его и нажмите кнопку ещё раз.';
+      $('lvl').textContent='Микрофон выключен';starting=false;return false}
+    var AC=window.AudioContext||window.webkitAudioContext;
+    ctx=new AC();
+    try{if(ctx.state==='suspended')await ctx.resume()}catch(e){}
+    var src=ctx.createMediaStreamSource(stream);
+    analyser=ctx.createAnalyser();analyser.fftSize=2048;
+    src.connect(analyser);buf=new Float32Array(analyser.fftSize);
+    frames=0;smooth=0;mic=true;starting=false;
+    loop();return true;
+  }
+  // браузер может приостановить звук — возобновляем при любом касании и возврате на вкладку
+  function wake(){
+    if(!mic){initMic();return}
+    if(ctx&&ctx.state==='suspended')ctx.resume();
+  }
+  document.addEventListener('pointerdown',wake);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)wake()});
+
+  function startRec(){
+    vals=[];startTs=Date.now();rec=true;
+    $('btn').textContent='Остановить и сохранить';$('btn').classList.add('stop');
+  }
+  function stopRec(){
+    rec=false;
+    $('btn').textContent='Начать запись';$('btn').classList.remove('stop');
+    if(vals.length>5){
+      var st=stats();
+      history.unshift({ts:startTs,dur:(Date.now()-startTs)/1000,max:st.max,min:st.min,avg:st.avg});
+      if(history.length>100)history.length=100;
+      save(history);render();
+    }
+    $('sTime').textContent='00:00';
+  }
+  $('btn').addEventListener('click',async function(){
+    if(rec){stopRec();return}
+    if(!mic){var ok=await initMic();if(!ok)return}
+    startRec();
+  });
+
+  render();
+  initMic(); // запуск измерения сразу при открытии
+})();
+</script>
+</body>
+</html>
